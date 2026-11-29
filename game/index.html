@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solmara Physics Sandbox</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #101820; font-family: "Trebuchet MS", Verdana, sans-serif; }
+  #app { display: flex; flex-direction: column; height: 100%; }
+  header { display: flex; align-items: baseline; gap: 14px; padding: 6px 14px; background: #1b2a38; color: #f2e8c9; }
+  header h1 { font-size: 20px; margin: 0; letter-spacing: 1px; }
+  header span { font-size: 12px; color: #9fc3d8; }
+  #toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; background: #22384a; border-top: 1px solid #33506a; border-bottom: 1px solid #33506a; }
+  #toolbar button { font: inherit; font-size: 14px; padding: 7px 12px; border-radius: 8px; border: 1px solid #4a6b84; background: #2e4a61; color: #eaf4fb; cursor: pointer; }
+  #toolbar button:hover { background: #3a5c78; }
+  #toolbar button.active { background: #e8a13c; border-color: #f5c15c; color: #241a05; font-weight: bold; }
+  #toolbar button.action { background: #3c6e4f; border-color: #5da07a; }
+  #toolbar button.action:hover { background: #4a8261; }
+  #toolbar .sep { width: 1px; height: 26px; background: #33506a; margin: 0 4px; }
+  #toolbar label { color: #cfe3ef; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  #toolbar input[type="range"] { width: 130px; accent-color: #e8a13c; }
+  #stats { display: flex; gap: 18px; padding: 5px 14px; background: #16222d; color: #cfe3ef; font-size: 13px; }
+  #stats b { color: #f5c15c; }
+  #stage { position: relative; flex: 1; min-height: 0; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; background: #87b7d9; }
+  #overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  #overlay .card { pointer-events: auto; background: rgba(16, 28, 40, 0.88); color: #f2e8c9; border: 2px solid #e8a13c; border-radius: 14px; padding: 22px 30px; max-width: 460px; text-align: center; }
+  #overlay .card h2 { margin: 0 0 8px; font-size: 26px; }
+  #overlay .card p { margin: 6px 0; font-size: 14px; line-height: 1.5; color: #d7e6ef; }
+  #overlay .card button { font: inherit; font-size: 16px; margin-top: 10px; padding: 10px 26px; border-radius: 10px; border: none; background: #e8a13c; color: #241a05; font-weight: bold; cursor: pointer; }
+  #overlay.hidden { display: none; }
+  #hint { position: absolute; left: 10px; bottom: 8px; color: rgba(255,255,255,0.85); font-size: 12px; text-shadow: 0 1px 2px rgba(0,0,0,0.6); pointer-events: none; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Solmara Physics Sandbox</h1>
+    <span>Build it. Break it. Build it better.</span>
+  </header>
+  <div id="toolbar" role="toolbar" aria-label="Build tools">
+    <button data-tool="grab" class="active" title="Drag bodies to throw them (G)">✋ Grab</button>
+    <button data-tool="ball" title="Spawn a bouncy ball (1)">● Ball</button>
+    <button data-tool="box" title="Spawn a wooden crate (2)">■ Crate</button>
+    <button data-tool="plank" title="Spawn a wooden plank (3)">▬ Plank</button>
+    <button data-tool="wheel" title="Spawn a rolling wheel (4)">◉ Wheel</button>
+    <button data-tool="spring" title="Drag from one body to another to link them with a spring (5)">∿ Spring</button>
+    <button data-tool="erase" title="Click a body to remove it (6)">✕ Erase</button>
+    <span class="sep"></span>
+    <button id="pauseBtn" class="action" title="Pause / resume (Space)">⏸ Pause</button>
+    <button id="resetBtn" class="action" title="Rebuild the demo scene (R)">↺ Reset scene</button>
+    <button id="clearBtn" class="action" title="Remove everything you spawned (C)">🧹 Clear my builds</button>
+    <button id="wreckerBtn" class="action" title="Drop a heavy wrecking ball (W)">💣 Wrecker ball</button>
+    <span class="sep"></span>
+    <label>Gravity <input id="gravity" type="range" min="0" max="200" value="100"> <span id="gravityVal">1.00×</span></label>
+  </div>
+  <div id="stats">
+    <span>Bodies: <b id="statBodies">0</b></span>
+    <span>Tower standing: <b id="statTower">0/0</b></span>
+    <span>Bridge planks down: <b id="statBridge">0</b></span>
+    <span>Score: <b id="statScore">0</b></span>
+    <span>Best: <b id="statBest">0</b></span>
+    <span id="statGoal">Goal: topple the tower!</span>
+  </div>
+  <div id="stage">
+    <canvas id="game" aria-label="Solmara Physics Sandbox: build structures with the toolbar, drag bodies to throw them, topple the tower"></canvas>
+    <div id="overlay">
+      <div class="card">
+        <h2>Solmara Physics Sandbox</h2>
+        <p>A little world of wood, rope and gravity. Stack crates into a tower, span the gap with a springy bridge, swing the pendulum — then knock it all down with a well-thrown ball.</p>
+        <p>Pick a tool above, click to spawn, drag any body to fling it. Topple the tower to score.</p>
+        <button id="playBtn">▶ Start building</button>
+      </div>
+    </div>
+    <div id="hint">Keys: 1–6 tools · Space pause · R reset · C clear · drag to throw</div>
+  </div>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
